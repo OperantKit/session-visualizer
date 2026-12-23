@@ -13,18 +13,11 @@ session-visualizer は、オペラント実験のセッションを走らせな�
 ## インストール
 
 
-Python 3.11 以上が必要です。session-visualizer はまだ PyPI に登録されていません。session-visualizer と、それが必要とする OperantKit のパッケージを一緒に GitHub から入れ、外部ライブラリを足してください。`fastapi`・`sse-starlette`・`uvicorn` は HTTP サーバにだけ、session-runner は下の例にだけ必要です。
+Python 3.11 以上が必要です。session-visualizer はまだ PyPI に登録されていないので、GitHub から入れます。必要な OperantKit のパッケージは pip が PyPI から入れます。`fastapi`・`sse-starlette`・`uvicorn` は HTTP サーバにだけ、session-runner は下の例にだけ必要です。
 
 ```bash
-# PyPI に公開されるまでは、OperantKit の依存と一緒に GitHub から入れる。
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/session-visualizer
-pip install fastapi sse-starlette uvicorn
+pip install git+https://github.com/OperantKit/session-visualizer
+pip install operantkit-session-runner fastapi sse-starlette uvicorn
 ```
 
 依存は pip が解決するので、`pip check` は何も報告しません。
@@ -168,13 +161,6 @@ session-visualizer replay events.jsonl
 
 ```bash
 python -m venv .venv
-# PyPI に公開されるまでは、OperantKit の依存を先に GitHub から入れる。
-.venv/bin/python -m pip install git+https://github.com/OperantKit/session-recorder \
-                                git+https://github.com/OperantKit/session-analyzer \
-                                git+https://github.com/OperantKit/contingency-dsl-py \
-                                git+https://github.com/OperantKit/contingency-py \
-                                git+https://github.com/OperantKit/experiment-core \
-                                git+https://github.com/OperantKit/session-runner
 .venv/bin/python -m pip install -e ".[dev]"
 .venv/bin/pytest
 ```

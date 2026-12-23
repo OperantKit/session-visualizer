@@ -7,13 +7,7 @@ session-visualizer is part of OperantKit, a set of Python/Rust packages for desi
 ## Install
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/session-visualizer
+pip install git+https://github.com/OperantKit/session-visualizer
 ```
 
 ## Minimal example

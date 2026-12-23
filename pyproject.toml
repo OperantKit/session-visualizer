@@ -32,8 +32,7 @@ dependencies = [
   # session-analyzer owns the canonical visualizer / theme / suggester
   # implementations. Nearly every documented HTTP endpoint
   # (/theme.json, /figure/*, /suggest) is backed by it, so the upstream
-  # contract is not honoured without it. Until it is on PyPI, install it
-  # from GitHub (git+https://github.com/OperantKit/session-analyzer).
+  # contract is not honoured without it.
   "operantkit-session-analyzer>=0.1.1,<0.2",
   # session-recorder is required by OKLTailReader for cross-process
   # tailing of OKL v1 logs. Already pulled in transitively via

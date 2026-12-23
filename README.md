@@ -13,18 +13,11 @@ The view is not a record: use [session-recorder](https://github.com/OperantKit/s
 ## Installation
 
 
-Python 3.11 or newer. session-visualizer is not on PyPI yet. Install it from GitHub together with the OperantKit packages it needs, then add the third-party libraries. `fastapi`, `sse-starlette`, and `uvicorn` are needed only for the HTTP server; session-runner only for the example below.
+Python 3.11 or newer. session-visualizer is not on PyPI yet; install it from GitHub. pip takes the OperantKit packages it needs from PyPI. `fastapi`, `sse-starlette`, and `uvicorn` are needed only for the HTTP server; session-runner only for the example below.
 
 ```bash
-# Until the PyPI release, install from GitHub together with its OperantKit dependencies.
-pip install git+https://github.com/OperantKit/contingency-dsl-py \
-            git+https://github.com/OperantKit/contingency-py \
-            git+https://github.com/OperantKit/experiment-core \
-            git+https://github.com/OperantKit/session-runner \
-            git+https://github.com/OperantKit/session-recorder \
-            git+https://github.com/OperantKit/session-analyzer \
-            git+https://github.com/OperantKit/session-visualizer
-pip install fastapi sse-starlette uvicorn
+pip install git+https://github.com/OperantKit/session-visualizer
+pip install operantkit-session-runner fastapi sse-starlette uvicorn
 ```
 
 pip resolves the dependencies between them, and `pip check` reports nothing.
@@ -168,13 +161,6 @@ The counts match the snapshot of the example (9 responses, 3 reinforcers, state 
 
 ```bash
 python -m venv .venv
-# Until the PyPI release, install the OperantKit dependencies from GitHub first.
-.venv/bin/python -m pip install git+https://github.com/OperantKit/session-recorder \
-                                git+https://github.com/OperantKit/session-analyzer \
-                                git+https://github.com/OperantKit/contingency-dsl-py \
-                                git+https://github.com/OperantKit/contingency-py \
-                                git+https://github.com/OperantKit/experiment-core \
-                                git+https://github.com/OperantKit/session-runner
 .venv/bin/python -m pip install -e ".[dev]"
 .venv/bin/pytest
 ```
