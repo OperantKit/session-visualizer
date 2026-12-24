@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from .aggregator import LiveAggregator
+from .origins import normalize_origin
 from .sink import NonBlockingEventSink
 
 _PROG = "session-visualizer"
@@ -117,7 +118,9 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     sink = NonBlockingEventSink(maxsize=args.queue_size)
     aggregator = LiveAggregator(sink)
     aggregator.start()
-    app = build_app(aggregator, push_interval=args.push_interval)
+    app = build_app(
+        aggregator, push_interval=args.push_interval, allow_origins=args.allow_origin
+    )
     # Expose sink so that an embedding process can attach to it.
     app.state.sink = sink
     app.state.aggregator = aggregator
@@ -186,7 +189,9 @@ def _cmd_tail(args: argparse.Namespace) -> int:
     )
     tail.start()
 
-    app = build_app(aggregator, push_interval=args.push_interval)
+    app = build_app(
+        aggregator, push_interval=args.push_interval, allow_origins=args.allow_origin
+    )
     app.state.sink = sink
     app.state.aggregator = aggregator
     app.state.tail = tail
@@ -196,6 +201,28 @@ def _cmd_tail(args: argparse.Namespace) -> int:
         tail.stop()
         aggregator.stop()
     return 0
+
+
+def _origin(value: str) -> str:
+    try:
+        return normalize_origin(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
+def _add_allow_origin(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        type=_origin,
+        metavar="ORIGIN",
+        help=(
+            "Let web pages from ORIGIN, such as http://lab-pc:3000, read this "
+            "server from a browser. Repeat for more than one. Pages from "
+            "http://localhost and http://127.0.0.1 (any port) are always allowed."
+        ),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -213,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--push-interval", type=float, default=0.5)
     serve.add_argument("--queue-size", type=int, default=4096)
+    _add_allow_origin(serve)
     serve.set_defaults(func=_cmd_serve)
 
     tail = sub.add_parser(
@@ -258,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Disable filesystem watcher; use plain time-based polling only.",
     )
+    _add_allow_origin(tail)
     tail.set_defaults(func=_cmd_tail)
 
     args = parser.parse_args(argv)

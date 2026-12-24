@@ -36,6 +36,31 @@ session-visualizer serve --host 127.0.0.1 --port 8765
 
 以下のエンドポイントは指定した `--host:--port` 配下で提供される。
 
+### Web ページから読む
+
+ブラウザは、ページのオリジン（スキーム・ホスト・ポートの組）をサーバが許可して
+いるときだけ、そのページにこれらのエンドポイントを読ませる。すべての
+エンドポイントが対象になる。
+
+| ページを開いた場所 | 許可 |
+|---|---|
+| `http://localhost` か `http://127.0.0.1`（ポートは問わない） | 常にする |
+| `--allow-origin` で渡したオリジン | する |
+| それ以外（ディスクから開いたファイルを含む） | しない |
+
+```bash
+session-visualizer tail session.txt --allow-origin http://lab-pc:3000
+```
+
+`serve` と `tail` では、このオプションを複数回書ける。Python からは
+`build_app(aggregator, allow_origins=["http://lab-pc:3000"])` と書く。
+オリジンには、パスも末尾のスラッシュも付けない。`*` は受け付けない。同じ
+ブラウザで開いているどのサイトからも、セッションを読めてしまうためである。
+
+この設定が制限するのは、ブラウザの中のページだけである。`curl` やノートブック
+などのプログラムはオリジンを送らず、サーバに届きさえすれば読める。`--host` を
+慎重に選ぶ必要があることは変わらない。
+
 ## エンドポイント一覧
 
 | メソッド | パス | 用途 |
@@ -299,7 +324,7 @@ ev.addEventListener("snapshot", (e) => {
   // snap.response_times を任意の描画ライブラリに流す
 });
 
-const theme = await (await fetch("/theme.json?name=readable")).json();
+const theme = await (await fetch("http://127.0.0.1:8765/theme.json?name=readable")).json();
 // theme.palette, theme.font_family 等を使うライブラリの設定に変換する
 ```
 

@@ -119,6 +119,12 @@ session-runner を使う場合は、上の例のように `sink=` に渡して�
 
 `/snapshot` (今の状態の JSON)、`/events` (スナップショットを流す server-sent events)、`/figure/cumulative-record`、`/figure/irt-coded-cumulative-record`、`/figure/response-rate`、`/theme.json`、`POST /suggest` ([contingency-dsl](https://github.com/OperantKit/contingency-dsl) の式に対して表示する価値のある分析。session-analyzer の[分析の提案](https://github.com/OperantKit/session-analyzer/blob/main/docs/ja/suggestions.md)による) があります。パラメータと応答の形式は [HTTP API リファレンス](docs/ja/http-api.md)にあります。
 
+ブラウザで開いた Web ページからサーバを読めるのは、そのページ自体が `http://localhost` か `http://127.0.0.1` (ポートは問いません) から配信されている場合です。同じ機械で動かす operantkit-frontend に設定は要りません。別の機械から配信するページに読ませるには、サーバを立てるときにそのオリジンを渡します。
+
+```bash
+session-visualizer tail session.txt --allow-origin http://lab-pc:3000
+```
+
 ### セッション中に走るもの
 
 | 何を | いつ | どこで |

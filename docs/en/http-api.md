@@ -38,6 +38,30 @@ the app with `session_visualizer.server.build_app(aggregator)` and run it with
 
 All endpoints below are served under the chosen `--host:--port`.
 
+### Reading from a web page
+
+A browser lets a page read these endpoints only if the server allows the page's
+origin (its scheme, host, and port). This applies to every endpoint.
+
+| Page opened from | Allowed |
+|---|---|
+| `http://localhost` or `http://127.0.0.1`, any port | Always |
+| An origin given with `--allow-origin` | Yes |
+| Anywhere else, including a file opened from disk | No |
+
+```bash
+session-visualizer tail session.txt --allow-origin http://lab-pc:3000
+```
+
+`serve` and `tail` accept the option more than once. From Python, use
+`build_app(aggregator, allow_origins=["http://lab-pc:3000"])`. Write the origin
+without a path or a trailing slash. `*` is refused: it would let any site open
+in the same browser read the session.
+
+The setting restricts pages in a browser only. `curl`, notebooks, and other
+programs send no origin and can read the server whenever they can reach it, so
+it does not replace choosing `--host` with care.
+
 ## Endpoint summary
 
 | Method | Path | Purpose |
@@ -305,7 +329,7 @@ ev.addEventListener("snapshot", (e) => {
   // pass snap.response_times to your charting library
 });
 
-const theme = await (await fetch("/theme.json?name=readable")).json();
+const theme = await (await fetch("http://127.0.0.1:8765/theme.json?name=readable")).json();
 // map theme.palette, theme.font_family, etc. into your library's config
 ```
 

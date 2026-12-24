@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
 from typing import Any
 
@@ -24,11 +25,16 @@ from session_analyzer.visualizer.response_rate import render_response_rate_timel
 from session_analyzer.visualizer.themes import get_theme, list_themes
 
 from .aggregator import LiveAggregator
+from .origins import SAME_COMPUTER_ORIGINS, normalize_origin
 
 _FIGURE_SECTIONS = ("schedule", "all")
 
 
-def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
+def build_app(
+    aggregator: LiveAggregator,
+    push_interval: float = 0.5,
+    allow_origins: Sequence[str] = (),
+) -> Any:
     """Build a FastAPI app bound to ``aggregator``.
 
     Parameters
@@ -41,9 +47,21 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         SSE tick interval in seconds. Each tick re-reads the snapshot
         and emits it. 0.5s (2 Hz) is a reasonable default for a live
         cumulative record without stressing the browser.
+    allow_origins:
+        Origins of web pages that may read the server from a browser, such
+        as ``"http://lab-pc:3000"``, in addition to pages served from this
+        computer (``http://localhost`` and ``http://127.0.0.1``, any port).
+        A page from anywhere else is refused by the browser, so that a site
+        open in another tab cannot read the session.
+
+    Raises
+    ------
+    ValueError
+        If a value in ``allow_origins`` is not an origin.
     """
     try:
         from fastapi import Body, FastAPI, HTTPException, Query, Response
+        from fastapi.middleware.cors import CORSMiddleware
         from sse_starlette.sse import EventSourceResponse
     except ImportError as exc:  # pragma: no cover
         raise RuntimeError(
@@ -52,6 +70,12 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         ) from exc
 
     app = FastAPI(title="session-visualizer")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=SAME_COMPUTER_ORIGINS,
+        allow_origins=[normalize_origin(origin) for origin in allow_origins],
+        allow_methods=["GET", "POST"],
+    )
 
     def _snapshot_dict() -> dict[str, Any]:
         snap = aggregator.snapshot()

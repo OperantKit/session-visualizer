@@ -119,6 +119,12 @@ Phases come from the `phase_enter` and `phase_exit` lines of a log. A program th
 
 `/snapshot` (current state as JSON), `/events` (a server-sent-events stream of snapshots), `/figure/cumulative-record`, `/figure/irt-coded-cumulative-record`, `/figure/response-rate`, `/theme.json`, and `POST /suggest` (the analyses worth showing for a [contingency-dsl](https://github.com/OperantKit/contingency-dsl) expression, from session-analyzer's [analysis suggestions](https://github.com/OperantKit/session-analyzer/blob/main/docs/en/suggestions.md)). Parameters and response formats are in the [HTTP API reference](docs/en/http-api.md).
 
+A web page can read the server from a browser if the page itself is served from `http://localhost` or `http://127.0.0.1`, on any port; operantkit-frontend on the same computer needs no setting. For a page served from another computer, name its origin when you start the server:
+
+```bash
+session-visualizer tail session.txt --allow-origin http://lab-pc:3000
+```
+
 ### What runs during the session
 
 | What | When | Where |
