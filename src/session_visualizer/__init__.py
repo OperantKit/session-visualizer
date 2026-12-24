@@ -24,6 +24,7 @@ from .aggregator import LiveAggregator, Snapshot
 from .fitting import FitResult, FitThrottle, compute_fits
 from .integration import SessionEventBridge
 from .periodic import PeriodicTicker
+from .sections import PhaseCounts
 from .sink import NonBlockingEventSink, SinkStats
 from .tail_source import (
     JSONLTailReader,
@@ -42,6 +43,7 @@ __all__ = [
     "NonBlockingEventSink",
     "OKLTailReader",
     "PeriodicTicker",
+    "PhaseCounts",
     "SessionEventBridge",
     "SinkStats",
     "Snapshot",

@@ -67,11 +67,32 @@ session-visualizer serve --host 127.0.0.1 --port 8765
   "reinforcement_times": [1.3],
   "sink_stats": {"enqueued": 3, "dropped": 0, "queue_high_water": 2},
   "state": "...",
-  "fits": {}
+  "fits": {},
+  "schedule_response_times": [0.5, 1.2, 2.0],
+  "schedule_reinforcement_times": [1.3],
+  "schedule_start_time": 0.0,
+  "phase": "training",
+  "phases": [
+    {"label": "training", "start_time": 0.0, "end_time": null, "ended_by": null,
+     "responses": 3, "reinforcers": 1}
+  ]
 }
 ```
 
-`response_times` と `reinforcement_times` はセッション開始からの秒数。
+時刻はすべて、ログに記録されたままの秒数。
+
+| フィールド | 意味 |
+|-------|---------|
+| `response_times`, `reinforcement_times` | 記録の全体。馴化のようなスケジュールの無いフェイズも含む |
+| `schedule_response_times`, `schedule_reinforcement_times` | スケジュールが効いていた最も新しい区間。`RUNNING` に移ってから `FINISHED` か `IDLE` に移るまで。セッションを表示するにはこれを使う |
+| `schedule_start_time` | `RUNNING` に移った時刻。見ていなければ `null` |
+| `phase` | 開いているフェイズのラベル。フェイズの外では `null`。重なっているときは最後に入ったもの |
+| `phases` | これまでの全フェイズの時刻と数。開いている間は `end_time` と `ended_by` が `null`。ログに書かれていないときも `ended_by` は `null` |
+| `fits` | スケジュールのフィールドから計算する |
+
+記録に `state_change` が無ければ、スケジュールのフィールドは記録の全体になる。
+フェイズもある記録では、最初の `state_change` まで空のままにする。馴化を
+セッションとして表示しないためである。
 
 ## `GET /events`
 
@@ -156,12 +177,13 @@ data: {...}
 | `show_event_pen` | bool | `true` | F&S 式の event pen を累積記録の下に描画するか。snapshot は出来事の列を持たないので下段は描かれず、図は累積記録だけになる |
 | `wrap` | bool | `true` | ペンのラップの有効/無効。`false` でリセット機構を丸ごと無効化 |
 | `reset_responses` | int | *(正典 550)* | `wrap=true` 時のリセット間隔。正整数のみ。`wrap=false` では無視。反応の軸の範囲を固定する値ではなく、反応数がこの間隔より少ないときは軸を反応数に合わせる |
+| `section` | string | `schedule` | `schedule` は、スケジュールが効いていた最も新しい区間を、その始めを 0 秒として描く (始めを見ていなければタイムスタンプの原点のまま)。`all` は記録の全体を、記録された時刻のまま描く |
 
 ### ステータスコード
 
 - `200 OK` — 描画成功、ボディは生の画像バイト列
-- `204 No Content` — スナップショットの応答数がゼロ。描画するものがない
-- `400 Bad Request` — 未対応の `fmt` または非正値の `reset_responses`
+- `204 No Content` — 描く区間の応答数がゼロ。描画するものがない
+- `400 Bad Request` — 未対応の `fmt`・`section` または非正値の `reset_responses`
 - `404 Not Found` — 未知の `theme`
 
 図は呼び出し時点の aggregator スナップショットの best-effort コピー。
@@ -185,12 +207,13 @@ Ferster & Skinner 方式の IRT コード化累積記録。各応答を直前 IR
 | `show_event_pen` | bool | `true` | F&S 式の event pen を描画するか。snapshot は出来事の列を持たないので下段は描かれず、図は累積記録だけになる |
 | `wrap` | bool | `true` | ペンのラップの有効/無効。`false` でリセット機構を丸ごと無効化 |
 | `reset_responses` | int | *(正典 550)* | `wrap=true` 時のリセット間隔。正整数のみ。`wrap=false` では無視。反応の軸の範囲を固定する値ではなく、反応数がこの間隔より少ないときは軸を反応数に合わせる |
+| `section` | string | `schedule` | `schedule` は、スケジュールが効いていた最も新しい区間を、その始めを 0 秒として描く (始めを見ていなければタイムスタンプの原点のまま)。`all` は記録の全体を、記録された時刻のまま描く |
 
 ### ステータスコード
 
 - `200 OK` — 描画成功、ボディは生の画像バイト列
-- `204 No Content` — スナップショットの応答数がゼロ
-- `400 Bad Request` — 未対応の `fmt`、`irt_threshold_sec <= 0`、または非正値の `reset_responses`
+- `204 No Content` — 描く区間の応答数がゼロ
+- `400 Bad Request` — 未対応の `fmt`・`section`、`irt_threshold_sec <= 0`、または非正値の `reset_responses`
 - `404 Not Found` — 未知の `theme`
 - `422 Unprocessable Entity` — `irt_threshold_sec` 未指定
 
@@ -209,12 +232,13 @@ Ferster & Skinner 方式の IRT コード化累積記録。各応答を直前 IR
 | `step_sec` | float | **必須** | 正値。グリッド刻み (秒) |
 | `theme` | string | `readable` | `/theme.json` が返す任意の id |
 | `fmt` | string | `png` | `png` / `svg` / `pdf` のいずれか |
+| `section` | string | `schedule` | `schedule` は、スケジュールが効いていた最も新しい区間を、その始めを 0 秒として描く (始めを見ていなければタイムスタンプの原点のまま)。`all` は記録の全体を、記録された時刻のまま描く |
 
 ### ステータスコード
 
 - `200 OK` — 描画成功、ボディは生の画像バイト列
-- `204 No Content` — スナップショットの応答数がゼロ
-- `400 Bad Request` — 未対応の `fmt`、`window_sec <= 0`、または `step_sec <= 0`
+- `204 No Content` — 描く区間の応答数がゼロ
+- `400 Bad Request` — 未対応の `fmt`・`section`、`window_sec <= 0`、または `step_sec <= 0`
 - `404 Not Found` — 未知の `theme`
 - `422 Unprocessable Entity` — 必須パラメタ未指定
 

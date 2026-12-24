@@ -20,12 +20,26 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .fitting import FitResult, FitThrottle
+from .sections import PhaseCounts, SectionTracker
 from .sink import NonBlockingEventSink, SinkStats
 
 
 @dataclass(frozen=True)
 class Snapshot:
-    """Immutable view of the current cumulative state."""
+    """Immutable view of the current cumulative state.
+
+    ``response_times`` and ``reinforcement_times`` cover the whole record,
+    including phases without a schedule such as habituation. The
+    ``schedule_*`` fields cover the latest stretch in which a schedule was
+    in effect, from the change to ``RUNNING`` to the change to ``FINISHED``
+    or ``IDLE``; ``fits`` are computed from them. All times are as recorded.
+
+    - Without any ``state_change`` in the record, the ``schedule_*`` fields
+      cover the whole record. If a phase has been entered they stay empty
+      until the first ``state_change``.
+    - ``schedule_start_time`` is ``None`` when the start was not seen.
+    - ``phase`` is the label of the open phase, ``None`` outside phases.
+    """
 
     wall_clock: float
     last_event_time: float | None
@@ -34,6 +48,11 @@ class Snapshot:
     state: str
     sink_stats: SinkStats
     fits: dict[str, FitResult] | None = None
+    schedule_response_times: tuple[float, ...] = ()
+    schedule_reinforcement_times: tuple[float, ...] = ()
+    schedule_start_time: float | None = None
+    phase: str | None = None
+    phases: tuple[PhaseCounts, ...] = ()
 
 
 @dataclass
@@ -42,6 +61,7 @@ class _MutableState:
     reinforcement_times: list[float] = field(default_factory=list)
     state: str = "IDLE"
     last_event_time: float | None = None
+    sections: SectionTracker = field(default_factory=SectionTracker)
 
 
 def _event_type(event: Any) -> str | None:
@@ -65,6 +85,11 @@ def _event_attr(event: Any, name: str) -> Any:
     if isinstance(event, dict):
         return event.get(name)
     return getattr(event, name, None)
+
+
+def _state_name(state: Any) -> str | None:
+    name = getattr(state, "name", state)
+    return name if isinstance(name, str) else None
 
 
 class LiveAggregator:
@@ -134,18 +159,30 @@ class LiveAggregator:
             for event in events:
                 etype = _event_type(event)
                 ts = _event_attr(event, "timestamp")
-                if isinstance(ts, (int, float)):
-                    st.last_event_time = float(ts)
-                if etype == "response" and isinstance(ts, (int, float)):
-                    st.response_times.append(float(ts))
-                elif etype == "reinforcer_start" and isinstance(ts, (int, float)):
-                    st.reinforcement_times.append(float(ts))
-                elif etype == "state_change":
-                    to = _event_attr(event, "to") or _event_attr(event, "to_state")
-                    if hasattr(to, "name"):
-                        st.state = to.name
-                    elif isinstance(to, str):
-                        st.state = to
+                t = float(ts) if isinstance(ts, (int, float)) else None
+                if t is not None:
+                    st.last_event_time = t
+                if etype == "state_change":
+                    before = _event_attr(event, "from") or _event_attr(event, "from_state")
+                    after = _event_attr(event, "to") or _event_attr(event, "to_state")
+                    after_name = _state_name(after)
+                    if after_name is not None:
+                        st.state = after_name
+                        st.sections.state_change(t, _state_name(before), after_name)
+                elif t is None:
+                    continue
+                elif etype == "response":
+                    st.response_times.append(t)
+                    st.sections.response(t)
+                elif etype == "reinforcer_start":
+                    st.reinforcement_times.append(t)
+                    st.sections.reinforcer(t)
+                elif etype == "phase_enter":
+                    st.sections.phase_enter(t, str(_event_attr(event, "label")))
+                elif etype == "phase_exit":
+                    st.sections.phase_exit(
+                        t, str(_event_attr(event, "label")), _event_attr(event, "ended_by")
+                    )
 
     # Read-side ----------------------------------------------------------
     def snapshot(self) -> Snapshot:
@@ -156,7 +193,16 @@ class LiveAggregator:
             reinforcers = tuple(st.reinforcement_times)
             state = st.state
             last_event_time = st.last_event_time
-        fits = self._fit_throttle.get(responses, reinforcers) if self._fit_throttle else None
+            schedule_responses = st.sections.responses
+            schedule_reinforcers = st.sections.reinforcers
+            schedule_start_time = st.sections.start_time
+            phase = st.sections.phase
+            phases = st.sections.phases
+        fits = (
+            self._fit_throttle.get(schedule_responses, schedule_reinforcers)
+            if self._fit_throttle
+            else None
+        )
         return Snapshot(
             wall_clock=time.time(),
             last_event_time=last_event_time,
@@ -165,6 +211,11 @@ class LiveAggregator:
             state=state,
             sink_stats=self._sink.stats(),
             fits=fits,
+            schedule_response_times=schedule_responses,
+            schedule_reinforcement_times=schedule_reinforcers,
+            schedule_start_time=schedule_start_time,
+            phase=phase,
+            phases=phases,
         )
 
     # Context manager ---------------------------------------------------

@@ -74,6 +74,27 @@ class NonBlockingEventSink:
                 self._emitted += 1
                 self._dropped += 1
 
+    def write_phase_enter(
+        self, *, timestamp: float, label: str, context: dict[str, Any] | None = None
+    ) -> None:
+        """Accept the start of a phase, under the same terms as :meth:`emit`.
+
+        Phase boundaries are not session events. Runners hand them to sinks
+        through this method and :meth:`write_phase_exit`, as they do to
+        ``session_recorder.OklSink``.
+        """
+        self.emit(
+            {**(context or {}), "type": "phase_enter", "timestamp": timestamp, "label": label}
+        )
+
+    def write_phase_exit(
+        self, *, timestamp: float, label: str, ended_by: str | None = None
+    ) -> None:
+        """Accept the end of a phase, under the same terms as :meth:`emit`."""
+        self.emit(
+            {"type": "phase_exit", "timestamp": timestamp, "label": label, "ended_by": ended_by}
+        )
+
     def get(self, timeout: float | None = None) -> Any:
         """Block the *consumer* (not the experiment) waiting for an event."""
         return self._queue.get(timeout=timeout)

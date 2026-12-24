@@ -25,6 +25,8 @@ from session_analyzer.visualizer.themes import get_theme, list_themes
 
 from .aggregator import LiveAggregator
 
+_FIGURE_SECTIONS = ("schedule", "all")
+
 
 def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
     """Build a FastAPI app bound to ``aggregator``.
@@ -125,6 +127,26 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         "pdf": "application/pdf",
     }
 
+    def _figure_times(section: str) -> tuple[list[float], list[float]]:
+        """Response and reinforcer times to draw for ``section``.
+
+        ``schedule`` is the session alone, with time 0 at its start;
+        ``all`` is the whole record with the times as recorded.
+        """
+        if section not in _FIGURE_SECTIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown section {section!r}; expected one of {list(_FIGURE_SECTIONS)}.",
+            )
+        snap = aggregator.snapshot()
+        if section == "all":
+            return list(snap.response_times), list(snap.reinforcement_times)
+        origin = snap.schedule_start_time or 0.0
+        return (
+            [t - origin for t in snap.schedule_response_times],
+            [t - origin for t in snap.schedule_reinforcement_times],
+        )
+
     @app.get("/figure/cumulative-record")
     def figure_cumulative_record(
         theme: str = Query(default="readable"),
@@ -132,6 +154,7 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         show_event_pen: bool = Query(default=True),
         wrap: bool = Query(default=True),
         reset_responses: int | None = Query(default=None),
+        section: str = Query(default="schedule"),
     ) -> Response:
         fmt_norm = fmt.lower().lstrip(".")
         if fmt_norm not in _FIGURE_MEDIA_TYPES:
@@ -156,16 +179,16 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-        snap = aggregator.snapshot()
-        if not snap.response_times:
+        response_times, reinforcement_times = _figure_times(section)
+        if not response_times:
             return Response(status_code=204)
 
         import io
 
         buf = io.BytesIO()
         kwargs: dict[str, Any] = {
-            "response_times": snap.response_times,
-            "reinforcement_times": snap.reinforcement_times,
+            "response_times": response_times,
+            "reinforcement_times": reinforcement_times,
             "output": buf,
             "theme": theme_spec,
             "fmt": fmt_norm,
@@ -189,6 +212,7 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         show_event_pen: bool = Query(default=True),
         wrap: bool = Query(default=True),
         reset_responses: int | None = Query(default=None),
+        section: str = Query(default="schedule"),
     ) -> Response:
         # Validate all parameters eagerly before consulting the
         # snapshot so clients get deterministic feedback regardless
@@ -224,16 +248,16 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-        snap = aggregator.snapshot()
-        if not snap.response_times:
+        response_times, reinforcement_times = _figure_times(section)
+        if not response_times:
             return Response(status_code=204)
 
         import io
 
         buf = io.BytesIO()
         kwargs: dict[str, Any] = {
-            "response_times": snap.response_times,
-            "reinforcement_times": snap.reinforcement_times,
+            "response_times": response_times,
+            "reinforcement_times": reinforcement_times,
             "output": buf,
             "irt_threshold_sec": irt_threshold_sec,
             "theme": theme_spec,
@@ -256,6 +280,7 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         step_sec: float = Query(...),
         theme: str = Query(default="readable"),
         fmt: str = Query(default="png"),
+        section: str = Query(default="schedule"),
     ) -> Response:
         fmt_norm = fmt.lower().lstrip(".")
         if fmt_norm not in _FIGURE_MEDIA_TYPES:
@@ -281,21 +306,21 @@ def build_app(aggregator: LiveAggregator, push_interval: float = 0.5) -> Any:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-        snap = aggregator.snapshot()
-        if not snap.response_times:
+        response_times, reinforcement_times = _figure_times(section)
+        if not response_times:
             return Response(status_code=204)
 
         import io
 
         buf = io.BytesIO()
         render_response_rate_timeline(
-            response_times=snap.response_times,
+            response_times=response_times,
             output=buf,
             window_sec=window_sec,
             step_sec=step_sec,
             theme=theme_spec,
             fmt=fmt_norm,
-            reinforcement_times=snap.reinforcement_times,
+            reinforcement_times=reinforcement_times,
         )
         return Response(
             content=buf.getvalue(),

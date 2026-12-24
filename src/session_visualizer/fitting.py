@@ -27,9 +27,13 @@ import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+# analyze_bouts returns None for fewer inter-response times.
+_MIN_BOUT_IRTS = 10
 
 
 @dataclass(frozen=True)
@@ -56,10 +60,16 @@ def compute_fits(
     """Run the subset of session-analyzer fits that need only a single
     session's response/reinforcement time stream.
 
+    Pass the times of one session only. Responses from a habituation
+    period, or from another session, would enter the first ratio and the
+    inter-response times.
+
     Currently emits:
 
-    - ``bouts``: log-survivor bout decomposition (>= 10 responses).
-    - ``latency``: response/reinforcement latency descriptives.
+    - ``bouts``: bout decomposition of the inter-response times
+      (>= 11 responses, that is >= 10 inter-response times).
+    - ``latency``: descriptives of the latency from each reinforcer onset
+      to the next response.
     - ``pr_classification``: Hodos / linear / unknown PR schedule
       classification (>= 1 reinforcer; full classification requires
       >= 3).
@@ -77,6 +87,7 @@ def compute_fits(
             analyze_bouts,
             analyze_latencies,
             classify_pr_schedule,
+            compute_latencies,
             estimate_irt_breakpoint,
             extract_step_ratios,
         )
@@ -87,14 +98,13 @@ def compute_fits(
     reinforcement_list = list(reinforcement_times)
 
     out: dict[str, FitResult] = {}
-    if len(response_list) >= 10:
-        out["bouts"] = _try_fit("bouts", analyze_bouts, response_list)
+    irts = [later - earlier for earlier, later in pairwise(response_list)]
+    if len(irts) >= _MIN_BOUT_IRTS:
+        out["bouts"] = _try_fit("bouts", analyze_bouts, irts)
     if response_list and reinforcement_list:
         out["latency"] = _try_fit(
             "latency",
-            analyze_latencies,
-            response_list,
-            reinforcement_list,
+            lambda: analyze_latencies(compute_latencies(reinforcement_list, response_list)),
         )
     if reinforcement_list:
         ratios = extract_step_ratios(response_list, reinforcement_list)
@@ -148,7 +158,7 @@ class FitThrottle:
         self._min_interval = min_interval
         self._lock = threading.Lock()
         self._last_run: float = 0.0
-        self._last_inputs: tuple[int, int] = (-1, -1)
+        self._last_inputs: tuple[int, int, float | None] = (-1, -1, None)
         self._cached: dict[str, FitResult] | None = None
         self._in_flight = False
 
@@ -158,7 +168,13 @@ class FitThrottle:
         reinforcement_times: Sequence[float],
     ) -> dict[str, FitResult] | None:
         now = time.monotonic()
-        key = (len(response_times), len(reinforcement_times))
+        # The first time tells a new session from the last one when both
+        # happen to have the same counts.
+        key = (
+            len(response_times),
+            len(reinforcement_times),
+            response_times[0] if response_times else None,
+        )
         with self._lock:
             fresh = now - self._last_run < self._min_interval
             unchanged = key == self._last_inputs

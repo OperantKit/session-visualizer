@@ -60,7 +60,7 @@ print(snapshot.sink_stats)
 # SinkStats(emitted=23, enqueued=23, dropped=0)
 ```
 
-`snapshot.response_times` と `snapshot.reinforcement_times` が、累積記録のパネルが描く値です。`sink_stats.dropped` で、表示が遅れたかどうかがわかります。同じセッションをブラウザで見るには、ログファイルを配信します。
+`snapshot.response_times` と `snapshot.reinforcement_times` が、累積記録を描くための時刻です。`sink_stats.dropped` で、表示が遅れたかどうかがわかります。同じセッションをブラウザで見るには、ログファイルを配信します。
 
 ```bash
 session-visualizer tail fr3.txt --port 8765
@@ -101,6 +101,20 @@ bridge.sync()  # セッションを操作するたびに呼ぶ
 
 session-runner を使う場合は、上の例のように `sink=` に渡してください。HTTP で配信するには、`session_visualizer.server.build_app(aggregator)` でアプリを作り、uvicorn で走らせます。
 
+### 馴化などのフェイズ
+
+記録には、セッションの前の馴化のように、セッションの外で起きた反応も入ることがあります。表示はそれらを分けて持ちます。
+
+| `Snapshot` の欄 | 範囲 |
+|---|---|
+| `schedule_response_times`、`schedule_reinforcement_times`、`schedule_start_time` | スケジュールが効いていた最も新しい区間。`RUNNING` に移ってから `FINISHED` か `IDLE` に移るまで |
+| `phase`、`phases` | いま開いているフェイズのラベルと、これまでの各フェイズの反応と強化子の数 |
+| `response_times`、`reinforcement_times` | 記録の全体 |
+
+当てはめ、図、`replay` が表示する数は、スケジュールの欄を使います。記録全体の図が要るときは、URL に `section=all` を付けてください。馴化の間、スケジュールの欄は空です。
+
+フェイズは、ログの `phase_enter` と `phase_exit` の行から読みます。同じプロセスでセッションを走らせるプログラムは、`sink.write_phase_enter(timestamp=..., label=...)` と `sink.write_phase_exit(timestamp=..., label=...)` で知らせます。
+
 ### HTTP の窓口
 
 `/snapshot` (今の状態の JSON)、`/events` (スナップショットを流す server-sent events)、`/figure/cumulative-record`、`/figure/irt-coded-cumulative-record`、`/figure/response-rate`、`/theme.json`、`POST /suggest` ([contingency-dsl](https://github.com/OperantKit/contingency-dsl) の式に対して表示する価値のある分析。session-analyzer の[分析の提案](https://github.com/OperantKit/session-analyzer/blob/main/docs/ja/suggestions.md)による) があります。パラメータと応答の形式は [HTTP API リファレンス](docs/ja/http-api.md)にあります。
@@ -127,7 +141,7 @@ session-runner を使う場合は、上の例のように `sink=` に渡して�
 
 ### JSONL のログを再生する
 
-`replay` は、1 行に 1 つの JSON オブジェクトを書いたファイルを読み、出来事が記録されたときの間隔で表示に流して、最後の数を表示します。各行には `type` (`response`、`reinforcer_start`、`state_change` のいずれか) と、セッション時間の秒で表した `timestamp` が要ります。`state_change` の行には、移った先の状態を `to` に書きます。ほかのキーは読みません。`tail --format jsonl` も同じ形の行を数えます。
+`replay` は、1 行に 1 つの JSON オブジェクトを書いたファイルを読み、出来事が記録されたときの間隔で表示に流して、最後の数を表示します。各行には `type` (`response`、`reinforcer_start`、`state_change`、`phase_enter`、`phase_exit` のいずれか) と、セッション時間の秒で表した `timestamp` が要ります。`state_change` の行には、移った先の状態を `to` に、わかるなら前の状態を `from` に書きます。フェイズの行には `label` を書き、`phase_exit` には `ended_by` も書けます。ほかのキーは読みません。`tail --format jsonl` も同じ形の行を数えます。
 
 ```
 {"type": "response", "timestamp": 1.0, "id": 1, "operandum": null, "device_time": null}
@@ -154,6 +168,8 @@ session-visualizer replay events.jsonl
 ## 制限
 
 - ライブの表示は、待ち行列が満杯になると設計どおり出来事を落とします。セッションの記録ではありません。
+- 1 つのログに複数のセッションがあるとき、スケジュールの欄、当てはめ、図が示すのは最も新しい 1 つだけです。記録の全体とフェイズごとの数には、すべてが入ります。
+- `state_change` が 1 つも無い記録では、スケジュールがいつ効いていたかがわかりません。スケジュールの欄は記録の全体になり、フェイズのある記録では空のままになります。
 - `replay` が読むのは JSONL だけで、OKL は読みません。
 - `session-visualizer serve` は、出来事を自分で送り込むプログラムのために、空の表示のサーバを立てます。コマンドラインからセッションを見るには `tail` を使ってください。
 

@@ -21,6 +21,7 @@ For the durable record of a session use session-recorder. For final analyses and
 ## Do not
 
 - Do not use the visualizer's snapshot or stream as the record of a session; events are dropped when the queue is full. Record with session-recorder (`tee(OklSink(path), sink)`).
+- Do not draw `response_times` as the session when the record has phases such as habituation: it is the whole record. Use `schedule_response_times` and `schedule_reinforcement_times`.
 - Do not call heavy fits from the session thread; use the periodic tick or session-analyzer after the session.
 - Do not forget `bridge.sync()` after each session operation when attaching through `SessionEventBridge`; the bridge is pull-based.
 - Do not describe reinforcers as "rewards" or explain response rates by inner states.

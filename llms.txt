@@ -1,6 +1,6 @@
 # session-visualizer
 
-> Live view of a running operant session without slowing it down: a non-blocking event sink, a background aggregator that keeps a cumulative-record snapshot (response and reinforcer times, session state, optional light fits), and an HTTP/SSE server for dashboards; it can also tail OKL v1 or JSONL logs written by another process.
+> Live view of a running operant session without slowing it down: a non-blocking event sink, a background aggregator that keeps a cumulative-record snapshot (response and reinforcer times, for the session apart from habituation and other phases, session state, optional light fits), and an HTTP/SSE server for dashboards; it can also tail OKL v1 or JSONL logs written by another process.
 
 session-visualizer is part of OperantKit, a set of Python/Rust packages for designing and running operant and respondent conditioning experiments (reinforcement schedules, session recording, analysis). Use it instead of drawing from inside the session loop: emitting an event never waits (a full queue drops and counts the event), and snapshots are read without locking the producer.
 

@@ -60,7 +60,7 @@ print(snapshot.sink_stats)
 # SinkStats(emitted=23, enqueued=23, dropped=0)
 ```
 
-`snapshot.response_times` and `snapshot.reinforcement_times` are what the cumulative-record panel draws; `sink_stats.dropped` tells you whether the viewer fell behind. To see the same session in a browser, serve the log file:
+`snapshot.response_times` and `snapshot.reinforcement_times` hold the times for a cumulative record; `sink_stats.dropped` tells you whether the viewer fell behind. To see the same session in a browser, serve the log file:
 
 ```bash
 session-visualizer tail fr3.txt --port 8765
@@ -101,6 +101,20 @@ bridge.sync()  # call after every session operation
 
 With session-runner, pass the sink as `sink=`, as in the example above. To serve it over HTTP, build the app with `session_visualizer.server.build_app(aggregator)` and run it with uvicorn.
 
+### Habituation and other phases
+
+A record may also hold responses made outside the session, for example in a habituation period before it. The view keeps them apart:
+
+| `Snapshot` field | What it covers |
+|---|---|
+| `schedule_response_times`, `schedule_reinforcement_times`, `schedule_start_time` | The latest stretch in which a schedule was in effect: from the change to `RUNNING` to the change to `FINISHED` or `IDLE` |
+| `phase`, `phases` | The label of the phase now open, and the responses and reinforcers counted in each phase so far |
+| `response_times`, `reinforcement_times` | The whole record |
+
+The fits, the figures, and the counts printed by `replay` use the schedule fields. For a figure of the whole record, add `section=all` to its URL. During habituation the schedule fields are empty.
+
+Phases come from the `phase_enter` and `phase_exit` lines of a log. A program that runs the session in the same process reports them with `sink.write_phase_enter(timestamp=..., label=...)` and `sink.write_phase_exit(timestamp=..., label=...)`.
+
 ### HTTP interface
 
 `/snapshot` (current state as JSON), `/events` (a server-sent-events stream of snapshots), `/figure/cumulative-record`, `/figure/irt-coded-cumulative-record`, `/figure/response-rate`, `/theme.json`, and `POST /suggest` (the analyses worth showing for a [contingency-dsl](https://github.com/OperantKit/contingency-dsl) expression, from session-analyzer's [analysis suggestions](https://github.com/OperantKit/session-analyzer/blob/main/docs/en/suggestions.md)). Parameters and response formats are in the [HTTP API reference](docs/en/http-api.md).
@@ -127,7 +141,7 @@ The boundary is CPU cost, not whether a measure can be computed: a generalized-m
 
 ### Replaying a JSONL log
 
-`replay` reads a file with one JSON object per line, feeds it to the view at the pace the events were recorded, and prints the final counts. Each line needs a `type` (`response`, `reinforcer_start`, or `state_change`) and a `timestamp` in session seconds; a `state_change` line also carries the new state in `to`. Other keys are ignored. `tail --format jsonl` counts lines of the same shape.
+`replay` reads a file with one JSON object per line, feeds it to the view at the pace the events were recorded, and prints the final counts. Each line needs a `type` (`response`, `reinforcer_start`, `state_change`, `phase_enter`, or `phase_exit`) and a `timestamp` in session seconds. A `state_change` line also carries the new state in `to` and, if known, the previous one in `from`; a phase line carries its `label`, and `phase_exit` may carry `ended_by`. Other keys are ignored. `tail --format jsonl` counts lines of the same shape.
 
 ```
 {"type": "response", "timestamp": 1.0, "id": 1, "operandum": null, "device_time": null}
@@ -154,6 +168,8 @@ The counts match the snapshot of the example (9 responses, 3 reinforcers, state 
 ## Limitations
 
 - The live view drops events when its queue is full, by design. It is not a record of the session.
+- When a log holds several sessions, the schedule fields, the fits, and the figures show the latest one only. The whole record and the counts per phase cover all of them.
+- If a record has no `state_change` at all, the view cannot tell when a schedule was in effect: the schedule fields cover the whole record, or stay empty if the record has phases.
 - `replay` reads JSONL only, not OKL.
 - `session-visualizer serve` starts a server with an empty view, for a program that attaches its own events; to watch a session from the command line, use `tail`.
 

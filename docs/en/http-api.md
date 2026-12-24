@@ -69,11 +69,32 @@ Returns a single snapshot of the current aggregator state as JSON.
   "reinforcement_times": [1.3],
   "sink_stats": {"enqueued": 3, "dropped": 0, "queue_high_water": 2},
   "state": "...",
-  "fits": {}
+  "fits": {},
+  "schedule_response_times": [0.5, 1.2, 2.0],
+  "schedule_reinforcement_times": [1.3],
+  "schedule_start_time": 0.0,
+  "phase": "training",
+  "phases": [
+    {"label": "training", "start_time": 0.0, "end_time": null, "ended_by": null,
+     "responses": 3, "reinforcers": 1}
+  ]
 }
 ```
 
-`response_times` and `reinforcement_times` are seconds since session start.
+All times are in seconds, as recorded in the log.
+
+| Field | Meaning |
+|-------|---------|
+| `response_times`, `reinforcement_times` | The whole record, including phases without a schedule such as habituation |
+| `schedule_response_times`, `schedule_reinforcement_times` | The latest stretch in which a schedule was in effect: from the change to `RUNNING` to the change to `FINISHED` or `IDLE`. Use these to show the session |
+| `schedule_start_time` | Time of the change to `RUNNING`; `null` if it was not seen |
+| `phase` | Label of the open phase, `null` outside phases. If phases overlap, the one entered last |
+| `phases` | Every phase so far, with its times and counts. `end_time` and `ended_by` are `null` while it is open; `ended_by` is also `null` if the log does not say |
+| `fits` | Computed from the schedule fields |
+
+If the record has no `state_change`, the schedule fields cover the whole
+record. If it has phases as well, they stay empty until the first
+`state_change`, so that habituation is not shown as the session.
 
 ## `GET /events`
 
@@ -159,12 +180,13 @@ themselves, or for users who want a canonical paper-grade output.
 | `show_event_pen` | bool | `true` | Render the F&S event-pen trace below the cumulative record. The snapshot carries no event channels, so the panel is not drawn and the figure has the cumulative record alone |
 | `wrap` | bool | `true` | Whether the response pen wraps. `false` disables pen reset entirely |
 | `reset_responses` | int | *(canonical 550)* | Pen-reset interval when `wrap=true`. Must be a positive integer; ignored when `wrap=false`. It does not fix the response axis: with fewer responses than the interval, the axis fits the record |
+| `section` | string | `schedule` | `schedule` draws the latest stretch in which a schedule was in effect, with time 0 at its start (at the origin of the timestamps if the start was not seen). `all` draws the whole record with the times as recorded |
 
 ### Status codes
 
 - `200 OK` — figure rendered, body is raw image bytes
-- `204 No Content` — snapshot has zero responses; nothing to render
-- `400 Bad Request` — unsupported `fmt` or non-positive `reset_responses`
+- `204 No Content` — the section has zero responses; nothing to render
+- `400 Bad Request` — unsupported `fmt` or `section` or non-positive `reset_responses`
 - `404 Not Found` — unknown `theme`
 
 The figure is a best-effort copy of the aggregator snapshot at call time.
@@ -189,12 +211,13 @@ Intended for visualizing DRL / DRO performance.
 | `show_event_pen` | bool | `true` | Render the F&S event-pen trace below the cumulative record. The snapshot carries no event channels, so the panel is not drawn and the figure has the cumulative record alone |
 | `wrap` | bool | `true` | Whether the response pen wraps. `false` disables pen reset entirely |
 | `reset_responses` | int | *(canonical 550)* | Pen-reset interval when `wrap=true`. Must be a positive integer; ignored when `wrap=false`. It does not fix the response axis: with fewer responses than the interval, the axis fits the record |
+| `section` | string | `schedule` | `schedule` draws the latest stretch in which a schedule was in effect, with time 0 at its start (at the origin of the timestamps if the start was not seen). `all` draws the whole record with the times as recorded |
 
 ### Status codes
 
 - `200 OK` — figure rendered, body is raw image bytes
-- `204 No Content` — snapshot has zero responses
-- `400 Bad Request` — unsupported `fmt`, `irt_threshold_sec <= 0`, or non-positive `reset_responses`
+- `204 No Content` — the section has zero responses
+- `400 Bad Request` — unsupported `fmt` or `section`, `irt_threshold_sec <= 0`, or non-positive `reset_responses`
 - `404 Not Found` — unknown `theme`
 - `422 Unprocessable Entity` — missing `irt_threshold_sec`
 
@@ -214,12 +237,13 @@ present in the snapshot.
 | `step_sec` | float | **required** | Positive. Grid spacing in seconds |
 | `theme` | string | `readable` | Any id from `/theme.json` |
 | `fmt` | string | `png` | One of `png`, `svg`, `pdf` |
+| `section` | string | `schedule` | `schedule` draws the latest stretch in which a schedule was in effect, with time 0 at its start (at the origin of the timestamps if the start was not seen). `all` draws the whole record with the times as recorded |
 
 ### Status codes
 
 - `200 OK` — figure rendered, body is raw image bytes
-- `204 No Content` — snapshot has zero responses
-- `400 Bad Request` — unsupported `fmt`, `window_sec <= 0`, or `step_sec <= 0`
+- `204 No Content` — the section has zero responses
+- `400 Bad Request` — unsupported `fmt` or `section`, `window_sec <= 0`, or `step_sec <= 0`
 - `404 Not Found` — unknown `theme`
 - `422 Unprocessable Entity` — missing required parameter
 

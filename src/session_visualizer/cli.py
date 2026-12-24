@@ -91,8 +91,8 @@ def _cmd_replay(args: argparse.Namespace) -> int:
         time.sleep(0.1)
         snap = aggregator.snapshot()
         print(
-            f"responses={len(snap.response_times)} "
-            f"reinforcers={len(snap.reinforcement_times)} "
+            f"responses={len(snap.schedule_response_times)} "
+            f"reinforcers={len(snap.schedule_reinforcement_times)} "
             f"state={snap.state} "
             f"dropped={snap.sink_stats.dropped}"
         )
